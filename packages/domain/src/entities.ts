@@ -32,6 +32,8 @@ export interface WorkspaceMember {
   userId: string;
   role: WorkspaceRole;
   joinedAt: string;
+  displayName?: string;
+  email?: string;
 }
 
 export interface Project {
@@ -70,6 +72,8 @@ export interface DiagramGrant {
   permission: DiagramPermission;
   grantedBy: string;
   createdAt: string;
+  displayName?: string;
+  email?: string;
 }
 
 export interface ExcalidrawElementLike {

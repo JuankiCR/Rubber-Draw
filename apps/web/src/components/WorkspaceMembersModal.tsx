@@ -117,7 +117,10 @@ export function WorkspaceMembersModal({ workspace, onClose }: WorkspaceMembersMo
         <div className="stack" style={{ gap: 6 }}>
           {members.map((m) => (
             <div className="list-row" key={m.userId}>
-              <span style={{ fontSize: 13 }}>{m.userId}</span>
+              <div className="member-identity">
+                <span className="member-name">{m.displayName || m.email || m.userId}</span>
+                {m.email && m.displayName && <span className="member-email">{m.email}</span>}
+              </div>
               <div className="row">
                 <select
                   className="select"

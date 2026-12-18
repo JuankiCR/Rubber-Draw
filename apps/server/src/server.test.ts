@@ -235,11 +235,31 @@ describe('apps/server integration tests (HTTP + WebSocket)', () => {
     });
     const wsId = wsRes.json().workspace.id as string;
 
-    await app.inject({
+    const addMemberRes = await app.inject({
       method: 'POST',
       url: `/api/workspaces/${wsId}/members`,
       headers: { cookie: adminCookie },
       payload: { userId: editorId, role: 'editor' },
+    });
+    expect(addMemberRes.statusCode).toBe(201);
+    expect(addMemberRes.json().member.displayName).toBe('Editor');
+    expect(addMemberRes.json().member.email).toBe('editor@org.test');
+
+    const listMembersRes = await app.inject({
+      method: 'GET',
+      url: `/api/workspaces/${wsId}/members`,
+      headers: { cookie: adminCookie },
+    });
+    expect(listMembersRes.statusCode).toBe(200);
+    const listedMembers = listMembersRes.json().members as Array<{
+      userId: string;
+      displayName?: string;
+      email?: string;
+    }>;
+    expect(listedMembers.find((m) => m.email === 'admin@org.test')?.displayName).toBeTruthy();
+    expect(listedMembers.find((m) => m.userId === editorId)).toMatchObject({
+      displayName: 'Editor',
+      email: 'editor@org.test',
     });
 
     // Create project & private diagram
@@ -302,12 +322,31 @@ describe('apps/server integration tests (HTTP + WebSocket)', () => {
     expect(editorGet.statusCode).toBe(403);
 
     // Explicit write grant lets editor access & save
-    await app.inject({
+    const grantRes = await app.inject({
       method: 'PUT',
       url: `/api/diagrams/${diagId}/grants`,
       headers: { cookie: adminCookie },
       payload: { userId: editorId, permission: 'write' },
     });
+    expect(grantRes.statusCode).toBe(200);
+    expect(grantRes.json().grant.displayName).toBe('Editor');
+    expect(grantRes.json().grant.email).toBe('editor@org.test');
+
+    const listGrantsRes = await app.inject({
+      method: 'GET',
+      url: `/api/diagrams/${diagId}/grants`,
+      headers: { cookie: adminCookie },
+    });
+    expect(listGrantsRes.statusCode).toBe(200);
+    expect(listGrantsRes.json().grants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: editorId,
+          displayName: 'Editor',
+          email: 'editor@org.test',
+        }),
+      ]),
+    );
 
     const editorGetAfter = await app.inject({
       method: 'GET',

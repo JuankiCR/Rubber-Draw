@@ -13,6 +13,8 @@ import {
   type ExcalidrawElementLike,
 } from '@rubber-draw/domain';
 import {
+  enrichOneWithUserIdentity,
+  enrichWithUserIdentity,
   requireActiveUser,
   resolveDiagramAccess,
   resolveWorkspaceAccess,
@@ -224,7 +226,7 @@ export function registerDiagramRoutes(
       if (!canManage(permission)) throw new ForbiddenError('Manage permission required');
 
       const grants = await adapter.diagrams.listGrants(diagram.id);
-      return { grants };
+      return { grants: await enrichWithUserIdentity(adapter, grants) };
     },
   );
 
@@ -256,7 +258,7 @@ export function registerDiagramRoutes(
         body.permission,
         user.id,
       );
-      return { grant };
+      return { grant: await enrichOneWithUserIdentity(adapter, grant) };
     },
   );
 

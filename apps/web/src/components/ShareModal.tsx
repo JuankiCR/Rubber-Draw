@@ -231,9 +231,10 @@ export function ShareModal({ diagram, onClose, onUpdated }: ShareModalProps) {
             <div className="stack" style={{ gap: 6 }}>
               {grants.map((g) => (
                 <div className="list-row" key={g.userId}>
-                  <span style={{ fontSize: 13 }}>
-                    <strong>{g.userId}</strong>
-                  </span>
+                  <div className="member-identity">
+                    <span className="member-name">{g.displayName || g.email || g.userId}</span>
+                    {g.email && g.displayName && <span className="member-email">{g.email}</span>}
+                  </div>
                   <div className="row">
                     <span className={`badge ${g.permission === 'write' ? 'badge-accent' : ''}`}>
                       {g.permission === 'write' ? 'Escritura' : 'Lectura'}

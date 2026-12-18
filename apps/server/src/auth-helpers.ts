@@ -136,3 +136,26 @@ export async function resolveDiagramAccess(
 
   return { diagram, workspace, permission };
 }
+
+export async function enrichWithUserIdentity<T extends { userId: string }>(
+  adapter: BackendAdapter,
+  items: T[],
+): Promise<Array<T & { displayName?: string; email?: string }>> {
+  if (items.length === 0) return [];
+  const users = await adapter.adminUsers.listUsers();
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return items.map((item) => {
+    const profile = byId.get(item.userId);
+    return profile
+      ? { ...item, displayName: profile.displayName, email: profile.email }
+      : { ...item };
+  });
+}
+
+export async function enrichOneWithUserIdentity<T extends { userId: string }>(
+  adapter: BackendAdapter,
+  item: T,
+): Promise<T & { displayName?: string; email?: string }> {
+  const [enriched] = await enrichWithUserIdentity(adapter, [item]);
+  return enriched ?? { ...item };
+}

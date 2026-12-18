@@ -8,7 +8,12 @@ import {
   ValidationError,
   type BackendAdapter,
 } from '@rubber-draw/domain';
-import { requireActiveUser, resolveWorkspaceAccess } from '../auth-helpers.js';
+import {
+  enrichOneWithUserIdentity,
+  enrichWithUserIdentity,
+  requireActiveUser,
+  resolveWorkspaceAccess,
+} from '../auth-helpers.js';
 
 const createWorkspaceSchema = z.object({
   name: z.string().min(1).max(128),
@@ -50,7 +55,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, adapter: BackendAd
       const { permission } = await resolveWorkspaceAccess(adapter, req.params.workspaceId, user);
       if (!canRead(permission)) throw new ForbiddenError('Access denied to workspace');
       const members = await adapter.workspaces.listMembers(req.params.workspaceId);
-      return { members };
+      return { members: await enrichWithUserIdentity(adapter, members) };
     },
   );
 
@@ -77,7 +82,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, adapter: BackendAd
         targetUserId,
         body.role,
       );
-      return reply.code(201).send({ member });
+      return reply.code(201).send({ member: await enrichOneWithUserIdentity(adapter, member) });
     },
   );
 
@@ -94,7 +99,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, adapter: BackendAd
         req.params.userId,
         body.role,
       );
-      return { member };
+      return { member: await enrichOneWithUserIdentity(adapter, member) };
     },
   );
 
