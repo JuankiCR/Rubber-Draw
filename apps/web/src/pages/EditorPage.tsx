@@ -42,6 +42,7 @@ import { ApiError, blobApi, blobToDataUrl, diagramApi, libraryApi } from '../lib
 import { CollabClient, type CollabStatus, type RemoteCollaborator } from '../lib/collab-client';
 import { getLocalDraft, markDraftSynced, saveLocalDraft } from '../lib/offline-store';
 import { navigate } from '../lib/router';
+import { getAppName } from '../lib/runtime-config';
 import { useTheme, type ResolvedTheme } from '../lib/theme';
 import {
   ComponentSidebar,
@@ -226,6 +227,14 @@ export function EditorPage({ diagramId }: EditorPageProps) {
   const thumbInFlightRef = useRef<boolean>(false);
   const metadataRef = useRef<DiagramMetadata | null>(null);
   metadataRef.current = metadata;
+
+  useEffect(() => {
+    const appName = getAppName();
+    document.title = metadata?.title ? `${metadata.title} — ${appName}` : appName;
+    return () => {
+      document.title = getAppName();
+    };
+  }, [metadata?.title]);
   const hasWritableAccess = canWrite(permission);
   const canManageDiagram = canManage(permission);
   const writableRef = useRef<boolean>(false);

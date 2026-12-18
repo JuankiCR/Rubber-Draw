@@ -12,6 +12,7 @@ import { Eye, PencilRuler } from 'lucide-react';
 import type { ExcalidrawElementLike } from '@rubber-draw/domain';
 import { ApiError, blobApi, publicApi } from '../lib/api';
 import { navigate } from '../lib/router';
+import { getAppName } from '../lib/runtime-config';
 import { useTheme } from '../lib/theme';
 import { ThemeToggle } from '../components/ThemeToggle';
 
@@ -35,6 +36,14 @@ export function PublicSharePage({ token }: PublicSharePageProps) {
   const [elements, setElements] = useState<ExcalidrawElementLike[] | null>(null);
   const [appState, setAppState] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const appName = getAppName();
+    document.title = title ? `${title} — ${appName}` : appName;
+    return () => {
+      document.title = getAppName();
+    };
+  }, [title]);
 
   useEffect(() => {
     let cancelled = false;

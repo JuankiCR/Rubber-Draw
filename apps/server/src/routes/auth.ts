@@ -35,6 +35,12 @@ export function registerAuthRoutes(
     };
   });
 
+  app.get('/api/config', async () => {
+    return {
+      appName: config.appName,
+    };
+  });
+
   app.get('/api/auth/me', async (req) => {
     const user = await getOptionalUser(req, adapter);
     return {

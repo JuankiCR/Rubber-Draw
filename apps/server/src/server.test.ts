@@ -88,6 +88,7 @@ describe('apps/server integration tests (HTTP + WebSocket)', () => {
       port: 3000,
       host: '127.0.0.1',
       nodeEnv: 'test',
+      appName: 'Rubber Draw',
       backendProvider: 'local',
       localDataDir: tempDir,
       appOrigin: 'http://localhost:5173',
@@ -558,23 +559,52 @@ describe('apps/server integration tests (HTTP + WebSocket)', () => {
     expect(persisted.json().snapshot.elements[0]?.id).toBe('box-1');
   });
 
-  it('serves built SPA fallback for non-API routes while keeping /api 404 as JSON', async () => {
+  it('serves built SPA fallback with runtime APP_NAME and favicon while keeping /api 404 as JSON', async () => {
     const webDir = join(tempDir, 'web-dist');
     await mkdir(webDir, { recursive: true });
-    await writeFile(join(webDir, 'index.html'), '<!doctype html><html><body>SPA_OK</body></html>', 'utf8');
+    await writeFile(
+      join(webDir, 'index.html'),
+      [
+        '<!doctype html><html><head>',
+        '<title>Rubber Draw</title>',
+        '<meta name="application-name" content="Rubber Draw" />',
+        '<meta name="apple-mobile-web-app-title" content="Rubber Draw" />',
+        '<meta property="og:site_name" content="Rubber Draw" />',
+        '<meta property="og:title" content="Rubber Draw" />',
+        '<meta name="twitter:title" content="Rubber Draw" />',
+        '</head><body>SPA_OK</body></html>',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(join(webDir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'utf8');
 
     const adapter = createLocalAdapter(tempDir);
     const { app: spaApp } = await createApp({
       adapter,
-      config: { ...config, staticWebDir: webDir },
+      config: { ...config, appName: 'Diagramas RB Duck', staticWebDir: webDir },
       logger: false,
     });
     await spaApp.ready();
 
     try {
+      const rootRes = await spaApp.inject({ method: 'GET', url: '/' });
+      expect(rootRes.statusCode).toBe(200);
+      expect(rootRes.body).toContain('<title>Diagramas RB Duck</title>');
+      expect(rootRes.body).toContain('content="Diagramas RB Duck"');
+      expect(rootRes.body).toContain('window.__RUBBER_DRAW_CONFIG__={"appName":"Diagramas RB Duck"};');
+
       const spaRes = await spaApp.inject({ method: 'GET', url: '/diagram/some-id' });
       expect(spaRes.statusCode).toBe(200);
       expect(spaRes.body).toContain('SPA_OK');
+      expect(spaRes.body).toContain('<title>Diagramas RB Duck</title>');
+
+      const faviconRes = await spaApp.inject({ method: 'GET', url: '/favicon.svg' });
+      expect(faviconRes.statusCode).toBe(200);
+      expect(faviconRes.body).toContain('<svg');
+
+      const cfgRes = await spaApp.inject({ method: 'GET', url: '/api/config' });
+      expect(cfgRes.statusCode).toBe(200);
+      expect(cfgRes.json()).toEqual({ appName: 'Diagramas RB Duck' });
 
       const apiRes = await spaApp.inject({ method: 'GET', url: '/api/non-existent' });
       expect(apiRes.statusCode).toBe(404);

@@ -43,6 +43,7 @@ Todas las variables de entorno se leen en **runtime** al arrancar el contenedor,
 ```env
 NODE_ENV=production
 PORT=3000
+APP_NAME=Rubber Draw
 APP_ORIGIN=https://draw.midominio.com
 COOKIE_SECURE=auto
 

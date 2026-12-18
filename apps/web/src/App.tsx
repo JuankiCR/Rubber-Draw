@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { User } from '@rubber-draw/domain';
 import { authApi } from './lib/api';
 import { navigate, useRoute } from './lib/router';
+import { getAppName, loadRuntimeConfig } from './lib/runtime-config';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -14,6 +15,15 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [allowSelfSignup, setAllowSelfSignup] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    document.title = getAppName();
+    void loadRuntimeConfig().then(({ appName }) => {
+      if (route.name !== 'editor' && route.name !== 'public_share') {
+        document.title = appName;
+      }
+    });
+  }, [route.name]);
 
   useEffect(() => {
     if (route.name === 'public_share') {

@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
@@ -28,6 +28,43 @@ export interface CreateAppOptions {
 export interface CreatedApp {
   app: FastifyInstance;
   roomManager: CollabRoomManager;
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function renderRuntimeIndexHtml(rawHtml: string, appName: string): string {
+  const escaped = escapeHtmlAttr(appName);
+  const metaKeys = [
+    'application-name',
+    'apple-mobile-web-app-title',
+    'og:site_name',
+    'og:title',
+    'twitter:title',
+  ];
+
+  let html = rawHtml.replace(/<title>[^<]*<\/title>/i, () => `<title>${escaped}</title>`);
+
+  for (const key of metaKeys) {
+    const pattern = new RegExp(
+      `(<meta\\b[^>]*\\b(?:name|property)=["']${key}["'][^>]*\\bcontent=)(["'])[^"']*\\2`,
+      'i',
+    );
+    html = html.replace(pattern, (_, prefix: string, quote: string) => `${prefix}${quote}${escaped}${quote}`);
+  }
+
+  const runtimeScript = `<script>window.__RUBBER_DRAW_CONFIG__=${JSON.stringify({ appName }).replaceAll('<', '\\u003c')};</script>`;
+  if (/<\/head>/i.test(html)) {
+    html = html.replace(/<\/head>/i, () => `    ${runtimeScript}\n  </head>`);
+  }
+
+  return html;
 }
 
 export async function createApp({
@@ -73,11 +110,25 @@ export async function createApp({
 
   if (config.staticWebDir && existsSync(config.staticWebDir)) {
     const root = resolve(config.staticWebDir);
+    const indexPath = join(root, 'index.html');
+    const renderedIndexHtml = existsSync(indexPath)
+      ? renderRuntimeIndexHtml(readFileSync(indexPath, 'utf8'), config.appName)
+      : null;
+
     await app.register(fastifyStatic, {
       root,
       prefix: '/',
       wildcard: false,
+      index: false,
+      globIgnore: ['index.html'],
     });
+
+    if (renderedIndexHtml !== null) {
+      const sendIndex = (_req: unknown, reply: { type: (t: string) => { send: (b: string) => unknown } }) =>
+        reply.type('text/html; charset=utf-8').send(renderedIndexHtml);
+      app.get('/', sendIndex);
+      app.get('/index.html', sendIndex);
+    }
 
     app.setNotFoundHandler((req, reply) => {
       if (
@@ -85,6 +136,9 @@ export async function createApp({
         !req.url.startsWith('/api/') &&
         !req.url.startsWith('/ws/')
       ) {
+        if (renderedIndexHtml !== null) {
+          return reply.type('text/html; charset=utf-8').send(renderedIndexHtml);
+        }
         return reply.sendFile('index.html');
       }
       return reply.code(404).send({

@@ -6,6 +6,7 @@ export interface ServerConfig {
   port: number;
   host: string;
   nodeEnv: string;
+  appName: string;
   backendProvider: BackendProvider;
   localDataDir: string;
   appOrigin: string;
@@ -67,6 +68,7 @@ export function loadServerConfigFromEnv(
     port,
     host: env.HOST?.trim() || '0.0.0.0',
     nodeEnv,
+    appName: env.APP_NAME?.trim() || 'Rubber Draw',
     backendProvider: rawProvider,
     localDataDir: env.LOCAL_DATA_DIR?.trim() || '.rubber-draw-data',
     appOrigin: allowedOrigins[0] ?? 'http://localhost:5173',
