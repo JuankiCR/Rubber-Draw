@@ -1,0 +1,23 @@
+{
+  "name": "rubber-draw",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run --workspace=@rubber-draw/domain typecheck && npm run --workspace=@rubber-draw/components typecheck && npm run --workspace=@rubber-draw/adapter-contracts typecheck && npm run --workspace=@rubber-draw/adapter-local typecheck && npm run --workspace=@rubber-draw/adapter-appwrite typecheck && npm run --workspace=@rubber-draw/server typecheck && npm run --workspace=@rubber-draw/web typecheck",
+    "build": "npm run --workspace=@rubber-draw/domain build && npm run --workspace=@rubber-draw/components build && npm run --workspace=@rubber-draw/adapter-contracts build && npm run --workspace=@rubber-draw/adapter-local build && npm run --workspace=@rubber-draw/adapter-appwrite build && npm run --workspace=@rubber-draw/server build && npm run --workspace=@rubber-draw/web build",
+    "dev:server": "npm run --workspace=@rubber-draw/server dev",
+    "dev:web": "npm run --workspace=@rubber-draw/web dev",
+    "test": "vitest run",
+    "appwrite:setup": "npm run --workspace=@rubber-draw/adapter-appwrite setup"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}
