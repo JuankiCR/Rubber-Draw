@@ -471,6 +471,62 @@ textarea:focus-visible {
   background: var(--surface);
 }
 
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.field .password-field {
+  width: 100%;
+}
+
+.password-field .input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 40px;
+}
+
+/* Hide Edge / IE native password reveal & clear icons to avoid duplicate eye toggles */
+.password-field .input::-ms-reveal,
+.password-field .input::-ms-clear {
+  display: none;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition-property: transform, background-color, color, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.password-toggle:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.password-toggle:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.password-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .alert {
   padding: 10px 12px;
   border-radius: var(--radius-md);

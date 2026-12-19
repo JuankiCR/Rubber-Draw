@@ -3,6 +3,7 @@ import { PencilRuler } from 'lucide-react';
 import type { User } from '@rubber-draw/domain';
 import { ApiError, authApi } from '../lib/api';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { PasswordInput } from '../components/PasswordInput';
 
 interface AuthPageProps {
   allowSelfSignup: boolean;
@@ -90,6 +91,8 @@ export function AuthPage({ allowSelfSignup, onAuthenticated }: AuthPageProps) {
                 <label htmlFor="auth-name">Nombre</label>
                 <input
                   id="auth-name"
+                  name="name"
+                  autoComplete="name"
                   className="input"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
@@ -104,7 +107,10 @@ export function AuthPage({ allowSelfSignup, onAuthenticated }: AuthPageProps) {
             <label htmlFor="auth-email">Correo electrónico</label>
             <input
               id="auth-email"
+              name="email"
               type="email"
+              autoComplete="username"
+              spellCheck={false}
               className="input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -115,10 +121,10 @@ export function AuthPage({ allowSelfSignup, onAuthenticated }: AuthPageProps) {
 
           <div className="field">
             <label htmlFor="auth-password">Contraseña</label>
-            <input
+            <PasswordInput
               id="auth-password"
-              type="password"
-              className="input"
+              name="password"
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={mode === 'register' ? 'Mínimo 8 caracteres' : '••••••••'}

@@ -4,6 +4,7 @@ import type { User, UserRole, UserStatus } from '@rubber-draw/domain';
 import { adminApi, ApiError } from '../lib/api';
 import { navigate } from '../lib/router';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { PasswordInput } from '../components/PasswordInput';
 
 interface AdminPageProps {
   currentUser: User;
@@ -119,10 +120,11 @@ export function AdminPage({ currentUser }: AdminPageProps) {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-          <input
-            type="password"
-            className="input"
-            style={{ flex: '1 1 160px' }}
+          <PasswordInput
+            wrapperStyle={{ flex: '1 1 160px' }}
+            name="new-user-password"
+            autoComplete="new-password"
+            aria-label="Contraseña"
             placeholder="Contraseña (min 8)"
             minLength={8}
             value={password}
