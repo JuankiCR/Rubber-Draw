@@ -10,6 +10,6 @@
 ## Errores previos y reglas anti-regresión
 - [ERROR] PowerShell bloquea `npm.ps1`; usar `npm.cmd`/`npx.cmd`. Build ordenado (`domain`->`components`->`contracts`->adapters->`server`->`web`).
 - [ERROR] `npm --workspace` corre en `apps/server`: cargar `.env` raíz con `process.loadEnvFile` (`main.ts` y `setup-cli.ts`).
-- [ERROR] `node-appwrite` v22 `TablesDB.listRows` usa `.rows`; `fileId` <= 36 chars. `@fastify/websocket` `injectWS` exige `ws.terminate()`.
+- [ERROR] `node-appwrite` v22: `listRows` usa `.rows`; `fileId`<=36 chars; `getFileDownload` parsea JSON si `Content-Type` es JSON (usar `fetch` raw). `@fastify/websocket` `injectWS` exige `ws.terminate()`.
 - [ERROR] Excalidraw `onChange` emite `appState.theme` previo al aplicar `props.theme` -> loop infinito; usar guarda síncrona en render (`awaitingCanvasThemeSyncRef`).
 - [REGLA] Ocultar librería nativa con `.default-sidebar-trigger { display:none }`; quitar redes con `<MainMenu>`/`<WelcomeScreen>` propios. Máx 15 líneas aquí.

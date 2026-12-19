@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppwriteException } from 'node-appwrite';
 import { runBackendAdapterContractTests } from '@rubber-draw/adapter-contracts';
 import {
@@ -67,6 +67,117 @@ describe('adapter-appwrite helpers & schema', () => {
         expect((col as { type: string }).type).not.toBe('string');
       }
     }
+  });
+});
+
+describe('AppwriteBackendAdapter.blobs.getBlob (raw fetch)', () => {
+  const makeAdapter = () =>
+    createAppwriteAdapter(
+      loadAppwriteConfigFromEnv({
+        APPWRITE_ENDPOINT: 'https://aw.local/v1/',
+        APPWRITE_PROJECT_ID: 'proj1',
+        APPWRITE_API_KEY: 'secret',
+      }),
+    );
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns raw UTF-8 bytes when Content-Type is application/json (scene object)', async () => {
+    const payload = { elements: [{ id: 'el-1', type: 'rectangle' }], appState: { gridSize: 20 } };
+    const rawJson = JSON.stringify(payload);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(rawJson, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const blob = await makeAdapter().blobs.getBlob('scenes', 'scene_123');
+    expect(blob).not.toBeNull();
+    expect(blob!.contentType).toBe('application/json');
+    expect(JSON.parse(Buffer.from(blob!.data).toString('utf8'))).toEqual(payload);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://aw.local/v1/storage/buckets/scenes/files/scene_123/download');
+    const headers = init.headers as Record<string, string>;
+    expect(headers['X-Appwrite-Project']).toBe('proj1');
+    expect(headers['X-Appwrite-Key']).toBe('secret');
+    expect(headers['X-Appwrite-Response-Format']).toBe('1.8.0');
+  });
+
+  it('returns raw UTF-8 bytes when Content-Type is application/json; charset=utf-8 (library array)', async () => {
+    const payload = [{ id: 'lib-1', status: 'published' }];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        }),
+      ),
+    );
+
+    const blob = await makeAdapter().blobs.getBlob('scenes', 'lib_user_1');
+    expect(blob).not.toBeNull();
+    expect(blob!.contentType).toBe('application/json; charset=utf-8');
+    expect(JSON.parse(Buffer.from(blob!.data).toString('utf8'))).toEqual(payload);
+  });
+
+  it('returns exact binary bytes for image/png', async () => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(bytes, {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+      ),
+    );
+
+    const blob = await makeAdapter().blobs.getBlob('assets', 'img_1');
+    expect(blob).not.toBeNull();
+    expect(blob!.contentType).toBe('image/png');
+    expect(Array.from(blob!.data)).toEqual(Array.from(bytes));
+  });
+
+  it('returns null on HTTP 404', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: 'Not found', type: 'storage_file_not_found' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+
+    await expect(makeAdapter().blobs.getBlob('scenes', 'missing')).resolves.toBeNull();
+  });
+
+  it('maps HTTP 401 and 403 Appwrite JSON errors to DomainErrors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Invalid key', type: 'general_unauthorized_scope' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ).mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Forbidden', type: 'user_unauthorized' }), {
+          status: 403,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+
+    const adapter = makeAdapter();
+    await expect(adapter.blobs.getBlob('scenes', 'id1')).rejects.toThrow(UnauthorizedError);
+    await expect(adapter.blobs.getBlob('scenes', 'id2')).rejects.toThrow(ForbiddenError);
   });
 });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Account, Client, ID, Query, Storage, TablesDB, Users, type Models } from 'node-appwrite';
+import { Account, AppwriteException, Client, ID, Query, Storage, TablesDB, Users, type Models } from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
 import {
   ConflictError,
@@ -325,15 +325,35 @@ export class AppwriteBackendAdapter implements BackendAdapter {
   private async getBlobImpl(bucket: BlobBucket, id: string): Promise<BlobRecord | null> {
     const bucketId = this.bucketId(bucket);
     const fileId = toAppwriteFileId(id);
+    const url = `${this.config.endpoint.replace(/\/+$/, '')}/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}/download`;
     try {
-      const meta = await this.adminStorage.getFile({ bucketId, fileId });
-      const content = await this.adminStorage.getFileDownload({ bucketId, fileId });
-      return {
-        id,
-        bucket,
-        contentType: meta.mimeType || 'application/octet-stream',
-        data: new Uint8Array(content),
-      };
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'X-Appwrite-Project': this.config.projectId,
+          'X-Appwrite-Key': this.config.apiKey,
+          'X-Appwrite-Response-Format': '1.8.0',
+        },
+      });
+      if (response.status === 404) return null;
+      if (!response.ok) {
+        const errorText = await response.text();
+        let parsed: { message?: string; type?: string } | null = null;
+        try {
+          parsed = JSON.parse(errorText) as { message?: string; type?: string };
+        } catch {
+          parsed = null;
+        }
+        throw new AppwriteException(
+          parsed?.message || errorText || response.statusText || 'Appwrite file download failed',
+          response.status,
+          parsed?.type || '',
+          errorText,
+        );
+      }
+      const data = new Uint8Array(await response.arrayBuffer());
+      const contentType = response.headers.get('content-type')?.trim() || 'application/octet-stream';
+      return { id, bucket, contentType, data };
     } catch (err) {
       if (isAppwriteNotFound(err)) return null;
       mapAppwriteError(err);
