@@ -460,5 +460,31 @@ export function registerIntegrationRoutes(
         return { metadata };
       },
     );
+
+    scoped.get<{ Params: { externalProjectId: string; diagramId: string } }>(
+      '/api/integration/workspaces/:externalProjectId/diagrams/:diagramId/thumbnail',
+      async (req, reply) => {
+        const expectedRef = `${BOFFICE_PROJECT_PREFIX}${req.params.externalProjectId.trim()}`;
+        const diagram = await adapter.diagrams.getMetadata(req.params.diagramId);
+        if (!diagram) {
+          throw new NotFoundError('Diagram not found');
+        }
+        const ws = await adapter.workspaces.getById(diagram.workspaceId);
+        if (!ws || ws.externalRef !== expectedRef) {
+          throw new ForbiddenError('Diagram does not belong to this project workspace');
+        }
+        if (!diagram.thumbnailBlobId) {
+          throw new NotFoundError('Diagram thumbnail not available');
+        }
+        const blob = await adapter.blobs.getBlob('assets', diagram.thumbnailBlobId);
+        if (!blob) {
+          throw new NotFoundError('Diagram thumbnail blob not found');
+        }
+        return reply
+          .header('Content-Type', blob.contentType)
+          .header('Cache-Control', 'private, max-age=300')
+          .send(Buffer.from(blob.data));
+      },
+    );
   });
 }

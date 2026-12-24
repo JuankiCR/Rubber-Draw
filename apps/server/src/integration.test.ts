@@ -372,6 +372,44 @@ describe('BOFFICE integration routes (SSO + S2S + isolation + CSP)', () => {
       });
       expect(revokeRes.statusCode).toBe(200);
       expect(revokeRes.json().metadata.shareToken).toBeNull();
+
+      // 7. Thumbnail endpoint: 404 when missing, 200 with bytes when present, 403 cross-project
+      const thumbUrl = `/api/integration/workspaces/proj-A/diagrams/${diagramId}/thumbnail`;
+      const missingThumb = await app.inject({
+        method: 'GET',
+        url: thumbUrl,
+        headers: signS2sHeaders('GET', thumbUrl, undefined),
+      });
+      expect(missingThumb.statusCode).toBe(404);
+
+      const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+      await adapter.blobs.putBlob({
+        bucket: 'assets',
+        id: `thumb-${diagramId}`,
+        contentType: 'image/png',
+        data: pngBytes,
+      });
+      await adapter.diagrams.updateMetadata(diagramId, {
+        thumbnailBlobId: `thumb-${diagramId}`,
+        updatedBy: dev2!.id,
+      });
+
+      const okThumb = await app.inject({
+        method: 'GET',
+        url: thumbUrl,
+        headers: signS2sHeaders('GET', thumbUrl, undefined),
+      });
+      expect(okThumb.statusCode).toBe(200);
+      expect(okThumb.headers['content-type']).toBe('image/png');
+      expect(new Uint8Array(okThumb.rawPayload)).toEqual(pngBytes);
+
+      const crossThumbUrl = `/api/integration/workspaces/proj-B/diagrams/${diagramId}/thumbnail`;
+      const crossThumb = await app.inject({
+        method: 'GET',
+        url: crossThumbUrl,
+        headers: signS2sHeaders('GET', crossThumbUrl, undefined),
+      });
+      expect(crossThumb.statusCode).toBe(403);
     } finally {
       await app.close();
     }
