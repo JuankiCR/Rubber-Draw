@@ -18,6 +18,8 @@ export interface ServerConfig {
   bootstrapAdminPassword?: string;
   staticWebDir?: string;
   collabFlushDebounceMs: number;
+  integrationSharedSecret?: string;
+  embedAllowedOrigins: string[];
 }
 
 function parseCookieSecure(raw: string | undefined, nodeEnv: string): boolean | 'auto' {
@@ -64,6 +66,12 @@ export function loadServerConfigFromEnv(
     .map((o) => o.trim())
     .filter((o) => o.length > 0);
 
+  const rawEmbedOrigins = env.EMBED_ALLOWED_ORIGINS?.trim() || '';
+  const embedAllowedOrigins = rawEmbedOrigins
+    .split(',')
+    .map((o) => o.trim())
+    .filter((o) => o.length > 0);
+
   return {
     port,
     host: env.HOST?.trim() || '0.0.0.0',
@@ -83,5 +91,7 @@ export function loadServerConfigFromEnv(
       Number.isFinite(collabFlushDebounceMs) && collabFlushDebounceMs >= 50
         ? collabFlushDebounceMs
         : 2000,
+    integrationSharedSecret: env.INTEGRATION_SHARED_SECRET?.trim() || undefined,
+    embedAllowedOrigins,
   };
 }

@@ -120,6 +120,7 @@ function toPublicUser(user: StoredUser): User {
     displayName: user.displayName,
     role: user.role,
     status: user.status,
+    externalRef: user.externalRef ?? null,
     createdAt: user.createdAt,
   };
 }
@@ -162,6 +163,7 @@ export class LocalBackendAdapter implements BackendAdapter {
     this.auth = {
       register: (input) => this.registerImpl(input),
       login: (input) => this.loginImpl(input),
+      createSessionForUser: (userId) => this.createSessionForUserImpl(userId),
       logout: (token) => this.logoutImpl(token),
       getSessionUser: (token) => this.getSessionUserImpl(token),
     };
@@ -175,6 +177,14 @@ export class LocalBackendAdapter implements BackendAdapter {
           const found = s.users.find((u) => u.email === norm);
           return found ? toPublicUser(found) : null;
         }),
+      getUserByExternalRef: (externalRef) =>
+        this.withState(async (s) => {
+          const norm = externalRef.trim();
+          if (!norm) return null;
+          const found = s.users.find((u) => u.externalRef === norm);
+          return found ? toPublicUser(found) : null;
+        }),
+      updateDisplayName: (userId, displayName) => this.updateDisplayNameImpl(userId, displayName),
       setUserStatus: (userId, status) => this.setUserStatusImpl(userId, status),
       setUserRole: (userId, role) => this.setUserRoleImpl(userId, role),
     };
@@ -185,8 +195,16 @@ export class LocalBackendAdapter implements BackendAdapter {
       getById: (workspaceId) =>
         this.withState(async (s) => {
           const found = s.workspaces.find((w) => w.id === workspaceId);
-          return found ? { ...found } : null;
+          return found ? { ...found, externalRef: found.externalRef ?? null } : null;
         }),
+      getByExternalRef: (externalRef) =>
+        this.withState(async (s) => {
+          const norm = externalRef.trim();
+          if (!norm) return null;
+          const found = s.workspaces.find((w) => w.externalRef === norm);
+          return found ? { ...found, externalRef: found.externalRef ?? null } : null;
+        }),
+      updateName: (workspaceId, name) => this.updateWorkspaceNameImpl(workspaceId, name),
       listMembers: (workspaceId) =>
         this.withState(async (s) =>
           s.workspaceMembers
@@ -407,12 +425,20 @@ export class LocalBackendAdapter implements BackendAdapter {
       if (s.users.some((u) => u.email === email)) {
         throw new ConflictError('A user with this email already exists', 'EMAIL_EXISTS');
       }
+      const externalRef = input.externalRef?.trim() || null;
+      if (externalRef && s.users.some((u) => u.externalRef === externalRef)) {
+        throw new ConflictError(
+          'A user with this externalRef already exists',
+          'EXTERNAL_REF_EXISTS',
+        );
+      }
       const user: StoredUser = {
         id: randomUUID(),
         email,
         displayName: input.displayName.trim() || email,
         role: input.initialRole ?? 'member',
         status: input.initialStatus ?? 'pending',
+        externalRef,
         createdAt: new Date().toISOString(),
         passwordHash: hashPassword(input.password),
       };
@@ -428,6 +454,7 @@ export class LocalBackendAdapter implements BackendAdapter {
       displayName: input.displayName,
       initialRole: input.role ?? 'member',
       initialStatus: input.status ?? 'active',
+      externalRef: input.externalRef ?? null,
     });
   }
 
@@ -446,6 +473,30 @@ export class LocalBackendAdapter implements BackendAdapter {
         user: toPublicUser(user),
         expiresAt,
       };
+    });
+  }
+
+  private createSessionForUserImpl(userId: string): Promise<AuthSession> {
+    return this.mutateState(async (s) => {
+      const user = s.users.find((u) => u.id === userId);
+      if (!user) throw new NotFoundError('User not found');
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+      s.sessions.push({ token, userId: user.id, expiresAt });
+      return {
+        token,
+        user: toPublicUser(user),
+        expiresAt,
+      };
+    });
+  }
+
+  private updateDisplayNameImpl(userId: string, displayName: string): Promise<User> {
+    return this.mutateState(async (s) => {
+      const user = s.users.find((u) => u.id === userId);
+      if (!user) throw new NotFoundError('User not found');
+      user.displayName = displayName.trim() || user.email;
+      return toPublicUser(user);
     });
   }
 
@@ -486,12 +537,20 @@ export class LocalBackendAdapter implements BackendAdapter {
 
   private createWorkspaceImpl(input: CreateWorkspaceInput): Promise<Workspace> {
     return this.mutateState(async (s) => {
+      const externalRef = input.externalRef?.trim() || null;
+      if (externalRef && s.workspaces.some((w) => w.externalRef === externalRef)) {
+        throw new ConflictError(
+          'A workspace with this externalRef already exists',
+          'EXTERNAL_REF_EXISTS',
+        );
+      }
       const now = new Date().toISOString();
       const ws: Workspace = {
         id: randomUUID(),
         name: input.name.trim(),
         kind: input.kind,
         ownerUserId: input.ownerUserId,
+        externalRef,
         createdAt: now,
       };
       s.workspaces.push(ws);
@@ -505,6 +564,15 @@ export class LocalBackendAdapter implements BackendAdapter {
     });
   }
 
+  private updateWorkspaceNameImpl(workspaceId: string, name: string): Promise<Workspace> {
+    return this.mutateState(async (s) => {
+      const ws = s.workspaces.find((w) => w.id === workspaceId);
+      if (!ws) throw new NotFoundError('Workspace not found');
+      ws.name = name.trim() || ws.name;
+      return { ...ws, externalRef: ws.externalRef ?? null };
+    });
+  }
+
   private listWorkspacesForUserImpl(userId: string): Promise<Workspace[]> {
     return this.withState(async (s) => {
       const memberIds = new Set(
@@ -514,7 +582,7 @@ export class LocalBackendAdapter implements BackendAdapter {
       );
       return s.workspaces
         .filter((w) => w.ownerUserId === userId || memberIds.has(w.id))
-        .map((w) => ({ ...w }));
+        .map((w) => ({ ...w, externalRef: w.externalRef ?? null }));
     });
   }
 

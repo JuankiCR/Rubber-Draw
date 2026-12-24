@@ -58,12 +58,17 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [diagVisibility, setDiagVisibility] = useState<'workspace' | 'private'>('workspace');
 
   const selectedWs = workspaces.find((w) => w.id === selectedWsId) ?? null;
+  const isBofficeUser = Boolean(user.externalRef?.startsWith('boffice:'));
+  const isManagedWorkspace = Boolean(selectedWs?.externalRef?.startsWith('boffice:'));
 
   const loadWorkspaces = async () => {
     try {
       const res = await workspaceApi.list();
       setWorkspaces(res.workspaces);
-      if (res.workspaces.length > 0 && !res.workspaces.some((w) => w.id === selectedWsId)) {
+      const targetWs = new URLSearchParams(window.location.search).get('workspace');
+      if (targetWs && res.workspaces.some((w) => w.id === targetWs)) {
+        setSelectedWsId(targetWs);
+      } else if (res.workspaces.length > 0 && !res.workspaces.some((w) => w.id === selectedWsId)) {
         setSelectedWsId(res.workspaces[0]!.id);
       }
     } catch (err) {
@@ -184,17 +189,19 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
         <div className="stack" style={{ gap: 6 }}>
           <div className="row-between">
             <span className="sidebar-section-title">Workspaces</span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon"
-              aria-label="Nuevo workspace"
-              onClick={() => setCreatingWs((v) => !v)}
-            >
-              <Plus size={15} />
-            </button>
+            {!isBofficeUser && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                aria-label="Nuevo workspace"
+                onClick={() => setCreatingWs((v) => !v)}
+              >
+                <Plus size={15} />
+              </button>
+            )}
           </div>
 
-          {creatingWs && (
+          {!isBofficeUser && creatingWs && (
             <form className="card stack rd-reveal" style={{ padding: 12, gap: 8 }} onSubmit={(e) => void handleCreateWorkspace(e)}>
               <input
                 className="input"
@@ -249,9 +256,15 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
           )}
           <div style={{ padding: '0 8px' }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>{user.displayName}</div>
-            <div className="muted" style={{ fontSize: 12 }}>
-              {user.email}
-            </div>
+            {isBofficeUser ? (
+              <span className="badge badge-accent" style={{ marginTop: 4 }}>
+                BOFFICE
+              </span>
+            ) : (
+              <div className="muted" style={{ fontSize: 12 }}>
+                {user.email}
+              </div>
+            )}
           </div>
           <button type="button" className="btn btn-sm" onClick={() => void handleLogout()}>
             <LogOut size={14} /> Cerrar sesión
@@ -264,7 +277,11 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
         {!selectedWs ? (
           <div className="empty-state">
-            <p>Crea tu primer workspace para comenzar a organizar proyectos y diagramas.</p>
+            <p>
+              {isBofficeUser
+                ? 'Aún no tienes workspaces de proyectos habilitados desde BOFFICE.'
+                : 'Crea tu primer workspace para comenzar a organizar proyectos y diagramas.'}
+            </p>
           </div>
         ) : (
           <>
@@ -467,6 +484,7 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
       {membersOpen && selectedWs && (
         <WorkspaceMembersModal
           workspace={selectedWs}
+          readOnly={isManagedWorkspace}
           onClose={() => setMembersOpen(false)}
         />
       )}

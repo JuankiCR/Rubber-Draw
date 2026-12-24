@@ -6,9 +6,16 @@ import { ApiError, workspaceApi } from '../lib/api';
 interface WorkspaceMembersModalProps {
   workspace: Workspace;
   onClose: () => void;
+  readOnly?: boolean;
 }
 
-export function WorkspaceMembersModal({ workspace, onClose }: WorkspaceMembersModalProps) {
+function formatDisplayEmail(email?: string): string | null {
+  if (!email) return null;
+  if (email.endsWith('@sso.internal')) return null;
+  return email;
+}
+
+export function WorkspaceMembersModal({ workspace, onClose, readOnly = false }: WorkspaceMembersModalProps) {
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<WorkspaceRole>('editor');
@@ -90,61 +97,76 @@ export function WorkspaceMembersModal({ workspace, onClose }: WorkspaceMembersMo
 
         {error && <div className="alert alert-error">{error}</div>}
 
-        <form className="row" onSubmit={(e) => void handleAdd(e)}>
-          <input
-            type="email"
-            className="input"
-            style={{ flex: 1 }}
-            placeholder="usuario@organizacion.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <select
-            className="select"
-            value={role}
-            onChange={(e) => setRole(e.target.value as WorkspaceRole)}
-          >
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
-            <option value="owner">Owner</option>
-          </select>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
-            Agregar
-          </button>
-        </form>
+        {readOnly ? (
+          <div className="muted" style={{ fontSize: 13 }}>
+            Miembros sincronizados desde BOFFICE. Gestiona el acceso desde la configuración del proyecto en BOFFICE.
+          </div>
+        ) : (
+          <form className="row" onSubmit={(e) => void handleAdd(e)}>
+            <input
+              type="email"
+              className="input"
+              style={{ flex: 1 }}
+              placeholder="usuario@organizacion.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <select
+              className="select"
+              value={role}
+              onChange={(e) => setRole(e.target.value as WorkspaceRole)}
+            >
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+              <option value="owner">Owner</option>
+            </select>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
+              Agregar
+            </button>
+          </form>
+        )}
 
         <div className="stack" style={{ gap: 6 }}>
-          {members.map((m) => (
-            <div className="list-row" key={m.userId}>
-              <div className="member-identity">
-                <span className="member-name">{m.displayName || m.email || m.userId}</span>
-                {m.email && m.displayName && <span className="member-email">{m.email}</span>}
+          {members.map((m) => {
+            const visibleEmail = formatDisplayEmail(m.email);
+            return (
+              <div className="list-row" key={m.userId}>
+                <div className="member-identity">
+                  <span className="member-name">{m.displayName || visibleEmail || m.userId}</span>
+                  {visibleEmail && m.displayName && <span className="member-email">{visibleEmail}</span>}
+                </div>
+                <div className="row">
+                  {readOnly ? (
+                    <span className="badge">{m.role}</span>
+                  ) : (
+                    <>
+                      <select
+                        className="select"
+                        style={{ height: 30, fontSize: 13 }}
+                        value={m.role}
+                        onChange={(e) => void handleRoleChange(m.userId, e.target.value as WorkspaceRole)}
+                      >
+                        <option value="owner">Owner</option>
+                        <option value="editor">Editor</option>
+                        <option value="viewer">Viewer</option>
+                      </select>
+                      {m.userId !== workspace.ownerUserId && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          aria-label="Eliminar miembro"
+                          onClick={() => void handleRemove(m.userId)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="row">
-                <select
-                  className="select"
-                  style={{ height: 30, fontSize: 13 }}
-                  value={m.role}
-                  onChange={(e) => void handleRoleChange(m.userId, e.target.value as WorkspaceRole)}
-                >
-                  <option value="owner">Owner</option>
-                  <option value="editor">Editor</option>
-                  <option value="viewer">Viewer</option>
-                </select>
-                {m.userId !== workspace.ownerUserId && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    aria-label="Eliminar miembro"
-                    onClick={() => void handleRemove(m.userId)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

@@ -36,6 +36,10 @@ export function PublicSharePage({ token }: PublicSharePageProps) {
   const [elements, setElements] = useState<ExcalidrawElementLike[] | null>(null);
   const [appState, setAppState] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);
+  const isEmbed = useMemo(
+    () => new URLSearchParams(window.location.search).get('embed') === '1',
+    [],
+  );
 
   useEffect(() => {
     const appName = getAppName();
@@ -139,28 +143,30 @@ export function PublicSharePage({ token }: PublicSharePageProps) {
 
   return (
     <div className="editor-shell">
-      <header className="editor-topbar">
-        <div className="row" style={{ minWidth: 0 }}>
-          <span className="brand-mark">
-            <span className="brand-dot">
-              <PencilRuler size={15} strokeWidth={1.75} />
+      {!isEmbed && (
+        <header className="editor-topbar">
+          <div className="row" style={{ minWidth: 0 }}>
+            <span className="brand-mark">
+              <span className="brand-dot">
+                <PencilRuler size={15} strokeWidth={1.75} />
+              </span>
+              Rubber-Draw
             </span>
-            Rubber-Draw
-          </span>
-          <span style={{ fontWeight: 600, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {title}
-          </span>
-          <span className="badge badge-accent">
-            <Eye size={13} strokeWidth={1.75} /> Vista pública de solo lectura
-          </span>
-        </div>
-        <div className="row">
-          <ThemeToggle />
-          <button type="button" className="btn btn-sm" onClick={() => navigate('/')}>
-            Iniciar sesión
-          </button>
-        </div>
-      </header>
+            <span style={{ fontWeight: 600, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {title}
+            </span>
+            <span className="badge badge-accent">
+              <Eye size={13} strokeWidth={1.75} /> Vista pública de solo lectura
+            </span>
+          </div>
+          <div className="row">
+            <ThemeToggle />
+            <button type="button" className="btn btn-sm" onClick={() => navigate('/')}>
+              Iniciar sesión
+            </button>
+          </div>
+        </header>
+      )}
       <div className="editor-canvas">
         <Excalidraw
           excalidrawAPI={setApi}

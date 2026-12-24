@@ -25,6 +25,7 @@ export interface RegisterInput {
   displayName: string;
   initialStatus?: UserStatus;
   initialRole?: UserRole;
+  externalRef?: string | null;
 }
 
 export interface LoginInput {
@@ -35,6 +36,7 @@ export interface LoginInput {
 export interface AuthPort {
   register(input: RegisterInput): Promise<User>;
   login(input: LoginInput): Promise<AuthSession>;
+  createSessionForUser(userId: string): Promise<AuthSession>;
   logout(sessionToken: string): Promise<void>;
   getSessionUser(sessionToken: string): Promise<User | null>;
 }
@@ -45,12 +47,15 @@ export interface CreateAdminUserInput {
   displayName: string;
   role?: UserRole;
   status?: UserStatus;
+  externalRef?: string | null;
 }
 
 export interface AdminUserPort {
   createUser(input: CreateAdminUserInput): Promise<User>;
   listUsers(): Promise<User[]>;
   getUserByEmail(email: string): Promise<User | null>;
+  getUserByExternalRef(externalRef: string): Promise<User | null>;
+  updateDisplayName(userId: string, displayName: string): Promise<User>;
   setUserStatus(userId: string, status: UserStatus): Promise<User>;
   setUserRole(userId: string, role: UserRole): Promise<User>;
 }
@@ -59,12 +64,15 @@ export interface CreateWorkspaceInput {
   name: string;
   kind: WorkspaceKind;
   ownerUserId: string;
+  externalRef?: string | null;
 }
 
 export interface WorkspaceRepository {
   create(input: CreateWorkspaceInput): Promise<Workspace>;
   listForUser(userId: string): Promise<Workspace[]>;
   getById(workspaceId: string): Promise<Workspace | null>;
+  getByExternalRef(externalRef: string): Promise<Workspace | null>;
+  updateName(workspaceId: string, name: string): Promise<Workspace>;
   listMembers(workspaceId: string): Promise<WorkspaceMember[]>;
   getMember(workspaceId: string, userId: string): Promise<WorkspaceMember | null>;
   addMember(workspaceId: string, userId: string, role: WorkspaceRole): Promise<WorkspaceMember>;

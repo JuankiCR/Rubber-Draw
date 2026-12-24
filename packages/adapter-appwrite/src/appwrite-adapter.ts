@@ -51,6 +51,7 @@ interface UserProfileRow extends Models.Row {
   displayName: string;
   role: UserRole;
   status: UserStatus;
+  externalRef?: string | null;
   createdAt: string;
 }
 
@@ -58,6 +59,7 @@ interface WorkspaceRow extends Models.Row {
   name: string;
   kind: WorkspaceKind;
   ownerUserId: string;
+  externalRef?: string | null;
   createdAt: string;
 }
 
@@ -119,6 +121,7 @@ function toUser(row: UserProfileRow): User {
     displayName: row.displayName,
     role: row.role,
     status: row.status,
+    externalRef: row.externalRef ?? null,
     createdAt: row.createdAt,
   };
 }
@@ -129,6 +132,7 @@ function toWorkspace(row: WorkspaceRow): Workspace {
     name: row.name,
     kind: row.kind,
     ownerUserId: row.ownerUserId,
+    externalRef: row.externalRef ?? null,
     createdAt: row.createdAt,
   };
 }
@@ -220,6 +224,7 @@ export class AppwriteBackendAdapter implements BackendAdapter {
     this.auth = {
       register: (input) => this.registerImpl(input),
       login: (input) => this.loginImpl(input),
+      createSessionForUser: (userId) => this.createSessionForUserImpl(userId),
       logout: (token) => this.logoutImpl(token),
       getSessionUser: (token) => this.getSessionUserImpl(token),
     };
@@ -228,6 +233,8 @@ export class AppwriteBackendAdapter implements BackendAdapter {
       createUser: (input) => this.createAdminUserImpl(input),
       listUsers: () => this.listUsersImpl(),
       getUserByEmail: (email) => this.getUserByEmailImpl(email),
+      getUserByExternalRef: (externalRef) => this.getUserByExternalRefImpl(externalRef),
+      updateDisplayName: (userId, displayName) => this.updateDisplayNameImpl(userId, displayName),
       setUserStatus: (userId, status) => this.setUserStatusImpl(userId, status),
       setUserRole: (userId, role) => this.setUserRoleImpl(userId, role),
     };
@@ -236,6 +243,8 @@ export class AppwriteBackendAdapter implements BackendAdapter {
       create: (input) => this.createWorkspaceImpl(input),
       listForUser: (userId) => this.listWorkspacesForUserImpl(userId),
       getById: (workspaceId) => this.getWorkspaceByIdImpl(workspaceId),
+      getByExternalRef: (externalRef) => this.getWorkspaceByExternalRefImpl(externalRef),
+      updateName: (workspaceId, name) => this.updateWorkspaceNameImpl(workspaceId, name),
       listMembers: (workspaceId) => this.listWorkspaceMembersImpl(workspaceId),
       getMember: (workspaceId, userId) => this.getWorkspaceMemberImpl(workspaceId, userId),
       addMember: (workspaceId, userId, role) => this.addWorkspaceMemberImpl(workspaceId, userId, role),
@@ -387,6 +396,16 @@ export class AppwriteBackendAdapter implements BackendAdapter {
       if (existing) {
         throw new ConflictError('A user with this email already exists', 'EMAIL_EXISTS');
       }
+      const externalRef = input.externalRef?.trim() || null;
+      if (externalRef) {
+        const existingRef = await this.getUserByExternalRefImpl(externalRef);
+        if (existingRef) {
+          throw new ConflictError(
+            'A user with this externalRef already exists',
+            'EXTERNAL_REF_EXISTS',
+          );
+        }
+      }
       const created = await this.adminUsersService.create({
         userId: ID.unique(),
         email,
@@ -396,18 +415,20 @@ export class AppwriteBackendAdapter implements BackendAdapter {
       const role: UserRole = input.initialRole ?? 'member';
       const status: UserStatus = input.initialStatus ?? 'pending';
       const now = new Date().toISOString();
+      const data: Omit<UserProfileRow, keyof Models.Row> = {
+        userId: created.$id,
+        email,
+        displayName: input.displayName.trim() || email,
+        role,
+        status,
+        createdAt: now,
+        ...(externalRef ? { externalRef } : {}),
+      };
       const row = await this.adminTablesDB.createRow<UserProfileRow>({
         databaseId: this.config.databaseId,
         tableId: this.config.tables.usersProfile,
         rowId: created.$id,
-        data: {
-          userId: created.$id,
-          email,
-          displayName: input.displayName.trim() || email,
-          role,
-          status,
-          createdAt: now,
-        },
+        data,
       });
       return toUser(row);
     } catch (err) {
@@ -422,6 +443,7 @@ export class AppwriteBackendAdapter implements BackendAdapter {
       displayName: input.displayName,
       initialRole: input.role ?? 'member',
       initialStatus: input.status ?? 'active',
+      externalRef: input.externalRef ?? null,
     });
   }
 
@@ -436,6 +458,23 @@ export class AppwriteBackendAdapter implements BackendAdapter {
       if (!profile) {
         throw new UnauthorizedError('User profile not found', 'PROFILE_MISSING');
       }
+      return {
+        token: session.secret,
+        user: toUser(profile),
+        expiresAt: session.expire,
+      };
+    } catch (err) {
+      mapAppwriteError(err);
+    }
+  }
+
+  private async createSessionForUserImpl(userId: string): Promise<AuthSession> {
+    try {
+      const profile = await this.getProfileByUserId(userId);
+      if (!profile) {
+        throw new NotFoundError('User not found');
+      }
+      const session = await this.adminUsersService.createSession({ userId });
       return {
         token: session.secret,
         user: toUser(profile),
@@ -496,6 +535,38 @@ export class AppwriteBackendAdapter implements BackendAdapter {
     }
   }
 
+  private async getUserByExternalRefImpl(externalRef: string): Promise<User | null> {
+    const norm = externalRef.trim();
+    if (!norm) return null;
+    try {
+      const res = await this.adminTablesDB.listRows<UserProfileRow>({
+        databaseId: this.config.databaseId,
+        tableId: this.config.tables.usersProfile,
+        queries: [Query.equal('externalRef', norm), Query.limit(1)],
+      });
+      return res.rows[0] ? toUser(res.rows[0]) : null;
+    } catch (err) {
+      mapAppwriteError(err);
+    }
+  }
+
+  private async updateDisplayNameImpl(userId: string, displayName: string): Promise<User> {
+    try {
+      const profile = await this.getProfileByUserId(userId);
+      if (!profile) throw new NotFoundError('User not found');
+      const nextName = displayName.trim() || profile.email;
+      const updated = await this.adminTablesDB.updateRow<UserProfileRow>({
+        databaseId: this.config.databaseId,
+        tableId: this.config.tables.usersProfile,
+        rowId: profile.$id,
+        data: { displayName: nextName },
+      });
+      return toUser(updated);
+    } catch (err) {
+      mapAppwriteError(err);
+    }
+  }
+
   private async setUserStatusImpl(userId: string, status: UserStatus): Promise<User> {
     try {
       const profile = await this.getProfileByUserId(userId);
@@ -530,17 +601,29 @@ export class AppwriteBackendAdapter implements BackendAdapter {
 
   private async createWorkspaceImpl(input: CreateWorkspaceInput): Promise<Workspace> {
     try {
+      const externalRef = input.externalRef?.trim() || null;
+      if (externalRef) {
+        const existingRef = await this.getWorkspaceByExternalRefImpl(externalRef);
+        if (existingRef) {
+          throw new ConflictError(
+            'A workspace with this externalRef already exists',
+            'EXTERNAL_REF_EXISTS',
+          );
+        }
+      }
       const now = new Date().toISOString();
+      const data: Omit<WorkspaceRow, keyof Models.Row> = {
+        name: input.name.trim(),
+        kind: input.kind,
+        ownerUserId: input.ownerUserId,
+        createdAt: now,
+        ...(externalRef ? { externalRef } : {}),
+      };
       const row = await this.adminTablesDB.createRow<WorkspaceRow>({
         databaseId: this.config.databaseId,
         tableId: this.config.tables.workspaces,
         rowId: ID.unique(),
-        data: {
-          name: input.name.trim(),
-          kind: input.kind,
-          ownerUserId: input.ownerUserId,
-          createdAt: now,
-        },
+        data,
       });
       await this.adminTablesDB.createRow<WorkspaceMemberRow>({
         databaseId: this.config.databaseId,
@@ -554,6 +637,37 @@ export class AppwriteBackendAdapter implements BackendAdapter {
         },
       });
       return toWorkspace(row);
+    } catch (err) {
+      mapAppwriteError(err);
+    }
+  }
+
+  private async getWorkspaceByExternalRefImpl(externalRef: string): Promise<Workspace | null> {
+    const norm = externalRef.trim();
+    if (!norm) return null;
+    try {
+      const res = await this.adminTablesDB.listRows<WorkspaceRow>({
+        databaseId: this.config.databaseId,
+        tableId: this.config.tables.workspaces,
+        queries: [Query.equal('externalRef', norm), Query.limit(1)],
+      });
+      return res.rows[0] ? toWorkspace(res.rows[0]) : null;
+    } catch (err) {
+      mapAppwriteError(err);
+    }
+  }
+
+  private async updateWorkspaceNameImpl(workspaceId: string, name: string): Promise<Workspace> {
+    try {
+      const existing = await this.getWorkspaceByIdImpl(workspaceId);
+      if (!existing) throw new NotFoundError('Workspace not found');
+      const updated = await this.adminTablesDB.updateRow<WorkspaceRow>({
+        databaseId: this.config.databaseId,
+        tableId: this.config.tables.workspaces,
+        rowId: workspaceId,
+        data: { name: name.trim() || existing.name },
+      });
+      return toWorkspace(updated);
     } catch (err) {
       mapAppwriteError(err);
     }

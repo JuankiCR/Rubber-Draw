@@ -34,11 +34,13 @@ export function buildSchemaTables(config: AppwriteAdapterConfig): TableSpec[] {
         { key: 'displayName', type: 'varchar', size: 128, required: true },
         { key: 'role', type: 'enum', elements: ['admin', 'member'], required: true },
         { key: 'status', type: 'enum', elements: ['pending', 'active', 'disabled'], required: true },
+        { key: 'externalRef', type: 'varchar', size: 128, required: false },
         { key: 'createdAt', type: 'datetime', required: true },
       ],
       indexes: [
         { key: 'idx_users_userId', type: IndexType.Unique, columns: ['userId'] },
         { key: 'idx_users_email', type: IndexType.Unique, columns: ['email'] },
+        { key: 'idx_users_externalRef', type: IndexType.Unique, columns: ['externalRef'] },
       ],
     },
     {
@@ -48,10 +50,12 @@ export function buildSchemaTables(config: AppwriteAdapterConfig): TableSpec[] {
         { key: 'name', type: 'varchar', size: 128, required: true },
         { key: 'kind', type: 'enum', elements: ['personal', 'organization'], required: true },
         { key: 'ownerUserId', type: 'varchar', size: 64, required: true },
+        { key: 'externalRef', type: 'varchar', size: 128, required: false },
         { key: 'createdAt', type: 'datetime', required: true },
       ],
       indexes: [
         { key: 'idx_workspaces_owner', type: IndexType.Key, columns: ['ownerUserId'] },
+        { key: 'idx_workspaces_externalRef', type: IndexType.Unique, columns: ['externalRef'] },
       ],
     },
     {

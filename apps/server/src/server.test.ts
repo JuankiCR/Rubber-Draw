@@ -99,6 +99,7 @@ describe('apps/server integration tests (HTTP + WebSocket)', () => {
       bootstrapAdminEmail: 'admin@org.test',
       bootstrapAdminPassword: 'admin-password-123',
       collabFlushDebounceMs: 5000,
+      embedAllowedOrigins: [],
     };
     const adapter = createLocalAdapter(tempDir);
     await bootstrapServer(adapter, config);

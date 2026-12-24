@@ -14,6 +14,7 @@ import { registerAuthRoutes } from './routes/auth.js';
 import { registerBlobRoutes } from './routes/blobs.js';
 import { registerCollabRoutes } from './routes/collab.js';
 import { registerDiagramRoutes } from './routes/diagrams.js';
+import { registerIntegrationRoutes } from './routes/integration.js';
 import { registerLibraryRoutes } from './routes/libraries.js';
 import { registerProjectRoutes } from './routes/projects.js';
 import { registerPublicRoutes } from './routes/public.js';
@@ -94,11 +95,25 @@ export async function createApp({
     flushDebounceMs: config.collabFlushDebounceMs,
   });
 
+  if (config.embedAllowedOrigins.length > 0) {
+    const frameAncestors = `frame-ancestors 'self' ${config.embedAllowedOrigins.join(' ')}`;
+    app.addHook('onSend', async (_req, reply, payload) => {
+      const contentType = reply.getHeader('content-type');
+      if (typeof contentType === 'string' && contentType.includes('text/html')) {
+        reply.header('Content-Security-Policy', frameAncestors);
+      }
+      return payload;
+    });
+  }
+
   app.addHook('onClose', async () => {
     await roomManager.flushAll();
   });
 
   registerAuthRoutes(app, adapter, config);
+  if (config.integrationSharedSecret) {
+    registerIntegrationRoutes(app, adapter, config);
+  }
   registerAdminRoutes(app, adapter);
   registerWorkspaceRoutes(app, adapter);
   registerProjectRoutes(app, adapter);

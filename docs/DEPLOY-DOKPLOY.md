@@ -59,6 +59,10 @@ APPWRITE_BUCKET_ASSETS_ID=assets
 ALLOW_SELF_SIGNUP=false
 BOOTSTRAP_ADMIN_EMAIL=admin@midominio.com
 BOOTSTRAP_ADMIN_PASSWORD=CambiaEstaPasswordSegura123!
+
+# Opcional: Integración BOFFICE (SSO + S2S + iframe embeds)
+INTEGRATION_SHARED_SECRET=clave_aleatoria_larga_32_bytes
+EMBED_ALLOWED_ORIGINS=https://panel.midominio.com
 ```
 
 *(Si usas `BACKEND_PROVIDER=local`, omite las variables `APPWRITE_*` y monta un volumen persistente en `/data` desde la pestaña **Mounts** de Dokploy).*

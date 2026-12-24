@@ -7,6 +7,7 @@ export interface User {
   displayName: string;
   role: UserRole;
   status: UserStatus;
+  externalRef?: string | null;
   createdAt: string;
 }
 
@@ -24,6 +25,7 @@ export interface Workspace {
   name: string;
   kind: WorkspaceKind;
   ownerUserId: string;
+  externalRef?: string | null;
   createdAt: string;
 }
 

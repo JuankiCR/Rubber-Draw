@@ -311,5 +311,67 @@ export function runBackendAdapterContractTests(
       await ctx.adapter.blobs.deleteBlob('assets', sha1FileId);
       expect(await ctx.adapter.blobs.getBlob('assets', sha1FileId)).toBeNull();
     });
+
+    it('Integration support: externalRef lookup, createSessionForUser, updateDisplayName, workspace updateName', async () => {
+      const ssoUser = await ctx.adapter.adminUsers.createUser({
+        email: 'boffice.user1@sso.internal',
+        password: 'random-strong-password-123',
+        displayName: 'Initial Name',
+        role: 'member',
+        status: 'active',
+        externalRef: 'boffice:user:u1',
+      });
+      expect(ssoUser.externalRef).toBe('boffice:user:u1');
+
+      await expect(
+        ctx.adapter.adminUsers.createUser({
+          email: 'boffice.user1dup@sso.internal',
+          password: 'random-strong-password-456',
+          displayName: 'Dup',
+          externalRef: 'boffice:user:u1',
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      const foundUser = await ctx.adapter.adminUsers.getUserByExternalRef('boffice:user:u1');
+      expect(foundUser?.id).toBe(ssoUser.id);
+      expect(await ctx.adapter.adminUsers.getUserByExternalRef('boffice:user:missing')).toBeNull();
+
+      const renamedUser = await ctx.adapter.adminUsers.updateDisplayName(ssoUser.id, 'Updated Name');
+      expect(renamedUser.displayName).toBe('Updated Name');
+
+      const ssoSession = await ctx.adapter.auth.createSessionForUser(ssoUser.id);
+      expect(ssoSession.token.length).toBeGreaterThan(10);
+      expect((await ctx.adapter.auth.getSessionUser(ssoSession.token))?.id).toBe(ssoUser.id);
+      await ctx.adapter.auth.logout(ssoSession.token);
+      expect(await ctx.adapter.auth.getSessionUser(ssoSession.token)).toBeNull();
+
+      await expect(
+        ctx.adapter.auth.createSessionForUser('non-existent-user-id'),
+      ).rejects.toBeInstanceOf(NotFoundError);
+
+      const ws = await ctx.adapter.workspaces.create({
+        name: 'Project Alpha',
+        kind: 'organization',
+        ownerUserId: ssoUser.id,
+        externalRef: 'boffice:project:p1',
+      });
+      expect(ws.externalRef).toBe('boffice:project:p1');
+
+      await expect(
+        ctx.adapter.workspaces.create({
+          name: 'Project Alpha Dup',
+          kind: 'organization',
+          ownerUserId: ssoUser.id,
+          externalRef: 'boffice:project:p1',
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      const foundWs = await ctx.adapter.workspaces.getByExternalRef('boffice:project:p1');
+      expect(foundWs?.id).toBe(ws.id);
+      expect(await ctx.adapter.workspaces.getByExternalRef('boffice:project:missing')).toBeNull();
+
+      const renamedWs = await ctx.adapter.workspaces.updateName(ws.id, 'Project Alpha Renamed');
+      expect(renamedWs.name).toBe('Project Alpha Renamed');
+    });
   });
 }

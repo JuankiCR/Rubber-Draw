@@ -80,6 +80,13 @@ export function registerAuthRoutes(
       await adapter.auth.logout(session.token);
       throw new ForbiddenError('Account is disabled', 'USER_DISABLED');
     }
+    if (session.user.externalRef) {
+      await adapter.auth.logout(session.token);
+      throw new ForbiddenError(
+        'Managed integration accounts must sign in via SSO',
+        'SSO_ONLY_ACCOUNT',
+      );
+    }
     setSessionCookie(reply, session.token, session.expiresAt, config);
     return { user: session.user };
   });
