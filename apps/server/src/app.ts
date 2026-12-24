@@ -91,6 +91,22 @@ export async function createApp({
 
   registerErrorHandler(app);
 
+  // Behind HTTP/2 proxies (e.g. Traefik), bodyless POST/DELETE requests without Content-Type
+  // can arrive chunked; Fastify rejects those with 415 unless a wildcard parser allows empty bodies.
+  app.addContentTypeParser('*', { parseAs: 'string' }, (req, body, done) => {
+    const contentType = req.headers['content-type'];
+    const raw = typeof body === 'string' ? body : '';
+    if (!contentType && raw.trim() === '') {
+      done(null, undefined);
+      return;
+    }
+    const err = Object.assign(
+      new Error(`Unsupported Media Type${contentType ? `: ${contentType}` : ''}`),
+      { statusCode: 415 },
+    );
+    done(err);
+  });
+
   const roomManager = new CollabRoomManager(adapter, {
     flushDebounceMs: config.collabFlushDebounceMs,
   });

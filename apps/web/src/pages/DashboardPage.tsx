@@ -169,8 +169,13 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
   };
 
   const handleLogout = async () => {
-    await authApi.logout();
-    onLogout();
+    setError(null);
+    try {
+      await authApi.logout();
+      onLogout();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo cerrar sesión');
+    }
   };
 
   return (

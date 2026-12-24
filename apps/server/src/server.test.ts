@@ -614,4 +614,28 @@ describe('apps/server integration tests (HTTP + WebSocket)', () => {
       await spaApp.close();
     }
   });
+
+  it('allows bodyless chunked POST without Content-Type (HTTP/2 proxy) and still rejects unsupported media types', async () => {
+    const cookie = await loginCookie(app, 'admin@org.test', 'admin-password-123');
+
+    const logoutRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/logout',
+      headers: {
+        cookie,
+        'transfer-encoding': 'chunked',
+      },
+    });
+    expect(logoutRes.statusCode).toBe(204);
+
+    const xmlRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/logout',
+      headers: {
+        'content-type': 'application/xml',
+      },
+      payload: '<logout/>',
+    });
+    expect(xmlRes.statusCode).toBe(415);
+  });
 });

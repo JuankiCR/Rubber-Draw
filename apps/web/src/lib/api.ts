@@ -71,7 +71,11 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ displayName, email, password }),
     }),
-  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  logout: () =>
+    request<void>('/api/auth/logout', {
+      method: 'POST',
+      body: '{}',
+    }),
 };
 
 export const adminApi = {
@@ -205,7 +209,7 @@ export const diagramApi = {
   createShareLink: (diagramId: string) =>
     request<{ metadata: DiagramMetadata; shareToken: string }>(
       `/api/diagrams/${encodeURIComponent(diagramId)}/share`,
-      { method: 'POST' },
+      { method: 'POST', body: '{}' },
     ),
   revokeShareLink: (diagramId: string) =>
     request<{ metadata: DiagramMetadata }>(
